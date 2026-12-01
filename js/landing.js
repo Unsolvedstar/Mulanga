@@ -114,6 +114,13 @@ App.views.landing = async () => {
         ['Sign your covenant', 'Write your promises, sign together, and watch your lamb begin to grow.']]
         .map(([title, text], i) => h('li', { className: 'panel' }, h('span', { className: 'numeral' }, ['I', 'II', 'III'][i]), h('h3', {}, title), h('p', { className: 'soft' }, text)))),
 
+    h('h2', { className: 'section-title' }, 'Free to begin'),
+    h('div', { className: 'prices' },
+      h('section', { className: 'panel price' }, h('span', { className: 'tag' }, 'Mulanga'), h('p', { className: 'big' }, 'Free'),
+        h('ul', { className: 'ticks' }, ['Your covenant and the lamb', 'A verse and a question every day', 'Notes, check-ins and prayer', 'Know Me and Four in a Row'].map(t => h('li', {}, t)))),
+      h('section', { className: 'panel price best' }, h('span', { className: 'tag' }, 'Mulanga Plus'), h('span', { className: 'ribbon' }, 'For both of you'),
+        h('p', { className: 'big' }, 'R59'), h('p', { className: 'soft' }, 'a month, or R499 a year'),
+        h('ul', { className: 'ticks' }, PLUS_BENEFITS.map(([t]) => h('li', {}, t))))),
     h('section', { className: 'panel hero promise' },
       h('span', { className: 'tag' }, 'Private by design'),
       h('h2', {}, 'Only the two of you.'),

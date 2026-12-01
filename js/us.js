@@ -371,7 +371,7 @@ const Us = {
     this.store();
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
-      if (!['', '#home', '#us', '#covenant', '#games', '#lamb'].includes(location.hash)) return;
+      if (!['', '#home', '#us', '#covenant', '#games', '#lamb', '#plus', '#story'].includes(location.hash)) return;
       const active = document.activeElement;
       const busy = document.getElementById('modal').open || (active?.closest?.('#view') && active.matches('input, textarea, select'));
       if (busy) return this.changed(2000);
@@ -595,7 +595,8 @@ function checkInCard() {
 }
 
 // A question both answer. Her partner's answer shows once she has answered too.
-function revealCard({ tag, title, key, placeholder, rateLabel }) {
+// `after` redraws something other than the page once she has answered (a question-pack window).
+function revealCard({ tag, title, key, placeholder, rateLabel, after }) {
   const mine = Us.get(Us.mine(key)), theirs = Us.get(Us.theirs(key)), partner = Us.nameOf(Us.partner);
   const text = h('textarea', { rows: 3, maxLength: 800, placeholder, value: mine?.text || '' });
   let score = mine?.score || 0;
@@ -616,7 +617,7 @@ function revealCard({ tag, title, key, placeholder, rateLabel }) {
       if (rateLabel && !score) return toast('Choose a number first');
       if (!await Us.write(Us.mine(key), { text: text.value.trim(), ...(score && { score }), at: Date.now() })) return;
       if (!mine) Push.send(Us.mine(key));
-      App.render();
+      (after || App.render)();
     } }, mine ? 'Update' : 'Share my answer')),
     answer);
 }
@@ -889,10 +890,12 @@ App.views.us = async () => {
       playCard(),
       notesCard(),
       prayerCard(),
+      packsCard(),
       distanceCard(),
       dreamsCard(),
       datesCard(),
       aboutUsCard(),
+      plusCard(),
       pushState !== 'off' && notifyCard(pushState)),
     h('p', { style: 'margin-top:24px' }, h('button', { className: 'ghost small', onclick: leaveCouple }, 'Leave this covenant'))];
 };

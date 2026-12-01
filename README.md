@@ -53,6 +53,27 @@ Shared things live in the `couples` and `shared` tables in `supabase/schema.sql`
 the schema, run the whole file again in the SQL Editor (it is safe to re-run).
 Leaving a covenant, or deleting either account, deletes everything the two of them shared.
 
+## Mulanga Plus (Paystack)
+A subscription per couple: R59 a month or R499 a year. If either partner pays, both have Plus.
+Plus adds question packs, This or That, Bible Duel and Love Dice, the full lamb wardrobe, and the "Our story" keepsake.
+
+- `supabase/functions/billing`: starts a Paystack checkout, confirms the payment when the person returns,
+  opens Paystack's page to manage or cancel, and cancels before an account is deleted. It creates the two
+  Paystack plans itself the first time ("Mulanga Plus Monthly" and "Mulanga Plus Yearly", in ZAR).
+- `supabase/functions/paystack-webhook`: Paystack's events (payments, renewals, cancellations, failed payments).
+  Every event must carry a valid Paystack signature.
+- The database (`subscriptions`, `plus_status()`) decides who has Plus, and refuses Plus-only shared things
+  to couples without it.
+
+To switch it on:
+1. In Paystack: Settings > API Keys & Webhooks. Set the webhook URL to
+   `https://<project-ref>.supabase.co/functions/v1/paystack-webhook`.
+2. Store your secret key as a Supabase secret (never in the app):
+   `npx supabase secrets set --remote=<project-ref> PAYSTACK_SECRET_KEY=sk_test_...`
+3. Deploy: `npx supabase functions deploy billing --remote=<project-ref> --no-verify-jwt --use-api`
+   and the same for `paystack-webhook`.
+Start with the test key (`sk_test_`); switch to the live key (`sk_live_`) once a test payment works end to end.
+
 ## Design
 "Sanctuary": parchment and candlelight (or a night chapel in dark mode), glass panes, gold leaf and drifting
 stained-glass light. The main navigation is a **threefold cord** (`js/nav.js`): three braided strands that

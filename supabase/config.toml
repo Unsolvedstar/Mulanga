@@ -8,3 +8,14 @@ site_url = "https://mulanga.vercel.app"
 additional_redirect_urls = ["https://mulanga.vercel.app/**"]
 minimum_password_length = 8
 password_requirements = "letters_digits"
+
+# The functions check who is calling themselves (a signed-in user, or Paystack's signature),
+# so the gateway's own token check is off. Deploy with --no-verify-jwt to match.
+[functions.notify]
+verify_jwt = false
+
+[functions.billing]
+verify_jwt = false
+
+[functions.paystack-webhook]
+verify_jwt = false

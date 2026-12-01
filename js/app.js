@@ -83,6 +83,9 @@ async function openSettings() {
       closeModal(); App.render();
       Us.shareName();
     } }, 'Save'),
+    h('h3', { style: 'margin-top:20px' }, 'Mulanga Plus'),
+    h('p', { className: 'soft' }, Plus.active ? '✦ Plus is on for you both.' : 'Question packs, every game, the full wardrobe and your story keepsake.'),
+    h('a', { className: 'btn ghost small', href: '#plus' }, Plus.active ? 'Your plan' : 'See Mulanga Plus'),
     h('h3', { style: 'margin-top:20px' }, 'My account'),
     accountPanel(),
     h('h3', { style: 'margin-top:20px' }, 'Your memories'),
@@ -136,7 +139,7 @@ App.render = async () => {
 
 // Back: return to the page she came from, or, if she arrived here directly, to the page above it.
 const MAIN_PAGES = ['home', 'us', 'lamb', 'play', 'landing'];
-const PARENT = { covenant: 'us', games: 'play', closet: 'home', tryon: 'closet', dream: 'home' };
+const PARENT = { covenant: 'us', games: 'play', closet: 'home', tryon: 'closet', dream: 'home', plus: 'us', story: 'plus' };
 let steps = 0, goingBack = false;
 document.getElementById('backBtn').addEventListener('click', () => {
   if (steps > 0) { goingBack = true; history.back(); }

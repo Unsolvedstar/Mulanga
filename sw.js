@@ -1,7 +1,7 @@
 // Offline support: try the network first so updates arrive, fall back to the saved copy.
-const CACHE = 'mulanga-v8';
+const CACHE = 'mulanga-v9';
 const FILES = ['./', 'index.html', 'styles.css', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest', 'icon-maskable-512.png',
-  'js/config.js', 'js/cloud.js', 'js/verses.js', 'js/us.js', 'js/together.js', 'js/mascot.js', 'js/install.js', 'js/nav.js', 'js/landing.js',
+  'js/config.js', 'js/cloud.js', 'js/verses.js', 'js/us.js', 'js/together.js', 'js/mascot.js', 'js/install.js', 'js/nav.js', 'js/landing.js', 'js/plus.js',
   'vendor/supabase-2.119.2.js', 'vendor/three-0.170.0.module.js',
   'fonts/CormorantGaramond.woff2', 'fonts/CormorantGaramond-Italic.woff2', 'fonts/Manrope.woff2',
   'js/core.js', 'js/style.js', 'js/cutout.js', 'js/life.js', 'js/games.js', 'js/app.js'];

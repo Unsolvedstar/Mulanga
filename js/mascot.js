@@ -418,6 +418,10 @@ App.views.lamb = async () => {
   const name = h('input', { value: st.look.name || '', maxLength: 30, placeholder: 'e.g. Grace', style: 'flex:1;min-width:0' });
   const wardrobe = h('div');
   const chip = (label, on, onclick, disabled, title) => h('button', { className: `chip ${on ? 'on' : ''}`, 'aria-pressed': String(on), disabled, title, onclick }, label);
+  const colourChip = (k, on, free, pick) => {
+    const name = k[0].toUpperCase() + k.slice(1), paid = !free && !Plus.active;
+    return chip(paid ? `✦ ${name}` : name, on, paid ? () => Plus.offer('Every colour') : pick);
+  };
   const wardrobeParts = s => {
     if (s.waiting) return [h('p', { className: 'soft' }, 'Clothes unlock as your lamb grows.')];
     return [
@@ -425,12 +429,14 @@ App.views.lamb = async () => {
         h('p', { className: 'tag' }, SLOT_NAMES[slot]),
         h('div', { className: 'row' }, items.map(item => {
           const [id, label, week] = item, open = unlocked(s.week, s.born)(item);
-          return chip(open ? label : `🔒 ${label}`, (s.look[slot] || 'none') === id, () => save({ [slot]: id }), !open, open ? '' : `Unlocks in week ${week}`);
+          const paid = PLUS_WEAR.has(id) && !Plus.active;   // Plus clothes show a ✦ and explain Plus
+          return chip(!open ? `🔒 ${label}` : paid ? `✦ ${label}` : label, (s.look[slot] || 'none') === id,
+            paid ? () => Plus.offer('The full wardrobe') : () => save({ [slot]: id }), !open, open ? '' : `Unlocks in week ${week}`);
         })))),
       h('div', { className: 'slot' }, h('p', { className: 'tag' }, 'Wool'),
-        h('div', { className: 'row' }, Object.keys(WOOL).map(k => chip(k[0].toUpperCase() + k.slice(1), (s.look.wool || 'cream') === k, () => save({ wool: k }))))),
+        h('div', { className: 'row' }, Object.keys(WOOL).map(k => colourChip(k, (s.look.wool || FREE_WOOL) === k, k === FREE_WOOL, () => save({ wool: k }))))),
       h('div', { className: 'slot' }, h('p', { className: 'tag' }, 'Colour of clothes'),
-        h('div', { className: 'row' }, Object.keys(ACCENTS).map(k => chip(k[0].toUpperCase() + k.slice(1), (s.look.accent || 'rose') === k, () => save({ accent: k }))))),
+        h('div', { className: 'row' }, Object.keys(ACCENTS).map(k => colourChip(k, (s.look.accent || FREE_ACCENT) === k, k === FREE_ACCENT, () => save({ accent: k }))))),
     ];
   };
   wardrobe.replaceChildren(...wardrobeParts(st));

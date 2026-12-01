@@ -118,6 +118,7 @@ const Cloud = {
         if (event === 'PASSWORD_RECOVERY') newPassword();
         if (this.user) this.sync();
         Us.onUser(this.user);
+        Plus.onUser(this.user);
         // Moving between the landing page and the app.
         if (wasMember !== this.member) App.render();
       });
@@ -173,6 +174,12 @@ const Cloud = {
   async deleteAccount() {
     await this.running;
     await Push.off().catch(e => console.warn(e));
+    // Stop Mulanga Plus renewing first, so nobody is charged for an account that no longer exists.
+    await Plus.refresh();
+    if (Plus.status?.mine && Plus.status.mine.status !== 'cancelled') {
+      try { await Plus.call('cancel'); }
+      catch { throw new Error('Could not cancel your Mulanga Plus subscription. Cancel it from the Plus page first, then delete your account.'); }
+    }
     const photos = this.client.storage.from('photos');
     for (;;) {
       const files = check(await photos.list(this.user.id, { limit: PAGE }));
@@ -217,7 +224,7 @@ function accountPanel() {
         h('button', { className: 'ghost small', onclick: async () => {
           if (!confirm('Permanently delete your account and everything saved online? This includes your covenant and everything you share with your partner, for both of you. This device keeps its copy of your own things.')) return;
           try { await Cloud.deleteAccount(); closeModal(); toast('Account deleted'); }
-          catch (e) { console.warn(e); toast('Could not delete the account. Please try again.'); }
+          catch (e) { console.warn(e); toast(/Plus/.test(e.message) ? e.message : 'Could not delete the account. Please try again.'); }
         } }, 'Delete account')));
     return box;
   }

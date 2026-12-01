@@ -335,6 +335,135 @@ grant execute on function public.create_couple(), public.join_couple(text), publ
 revoke all on function public.claim_notification(uuid, text, text) from public, anon, authenticated;
 grant execute on function public.claim_notification(uuid, text, text) to service_role;
 
+-- ===== Mulanga Plus: a subscription paid through Paystack =====
+-- One subscription covers the couple: if either partner pays, both have Plus.
+-- Only the billing and paystack-webhook functions (service role) write here; people read
+-- their status through plus_status(), which never shows Paystack's tokens.
+create table if not exists public.subscriptions (
+  user_id               uuid primary key references auth.users (id) on delete cascade,
+  plan                  text not null check (plan in ('monthly', 'yearly')),
+  status                text not null check (status in ('active', 'non-renewing', 'attention', 'cancelled')),
+  current_period_end    timestamptz not null,
+  paystack_customer     text unique,
+  paystack_subscription text unique,
+  paystack_email_token  text,
+  updated_at            timestamptz not null default now()
+);
+alter table public.subscriptions enable row level security;
+revoke all on public.subscriptions from anon, authenticated;
+
+create or replace function private.has_plus(uid uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.subscriptions s
+                  where s.user_id = uid and s.status in ('active', 'non-renewing', 'attention')
+                    and s.current_period_end > now());
+$$;
+
+create or replace function private.couple_has_plus(cid uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.couples c
+                  where c.id = cid and (private.has_plus(c.partner_a) or (c.partner_b is not null and private.has_plus(c.partner_b))));
+$$;
+
+create or replace function private.plus_status() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+  mine public.subscriptions;
+  partner uuid;
+begin
+  if me is null then return jsonb_build_object('plus', false); end if;
+  select * into mine from public.subscriptions where user_id = me;
+  select case when c.partner_a = me then c.partner_b else c.partner_a end into partner
+    from public.couples c where me in (c.partner_a, c.partner_b);
+  return jsonb_build_object(
+    'plus', private.has_plus(me) or (partner is not null and private.has_plus(partner)),
+    'payer', case when private.has_plus(me) then 'me' when partner is not null and private.has_plus(partner) then 'partner' end,
+    'mine', case when mine.user_id is null then null
+                 else jsonb_build_object('plan', mine.plan, 'status', mine.status, 'until', mine.current_period_end,
+                                         'manageable', mine.paystack_subscription is not null) end);
+end $$;
+
+-- A successful payment. Renewals carry no user id, so the customer (or email) finds the person.
+-- The paid-up date only ever moves forward, so replaying an old payment cannot shorten it.
+create or replace function private.record_payment(p_user uuid, p_customer text, p_email text, p_plan text, p_until timestamptz) returns void
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid := p_user;
+begin
+  if uid is null and p_customer is not null then select user_id into uid from public.subscriptions where paystack_customer = p_customer; end if;
+  if uid is null and p_email is not null then select id into uid from auth.users where lower(email) = lower(p_email); end if;
+  if uid is null or p_plan not in ('monthly', 'yearly') then return; end if;
+  insert into public.subscriptions (user_id, plan, status, current_period_end, paystack_customer)
+  values (uid, p_plan, 'active', p_until, p_customer)
+  on conflict (user_id) do update set
+    plan = excluded.plan, status = 'active',
+    current_period_end = greatest(public.subscriptions.current_period_end, excluded.current_period_end),
+    paystack_customer = coalesce(excluded.paystack_customer, public.subscriptions.paystack_customer),
+    updated_at = now();
+end $$;
+
+-- Paystack's news about a subscription: created, not renewing, disabled, payment failed.
+create or replace function private.record_subscription(p_customer text, p_email text, p_code text, p_token text,
+                                                       p_status text, p_plan text, p_until timestamptz) returns void
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid;
+begin
+  if p_customer is not null then select user_id into uid from public.subscriptions where paystack_customer = p_customer; end if;
+  if uid is null and p_code is not null then select user_id into uid from public.subscriptions where paystack_subscription = p_code; end if;
+  if uid is null and p_email is not null then select id into uid from auth.users where lower(email) = lower(p_email); end if;
+  if uid is null then return; end if;
+  insert into public.subscriptions (user_id, plan, status, current_period_end, paystack_customer, paystack_subscription, paystack_email_token)
+  values (uid, coalesce(p_plan, 'monthly'), coalesce(p_status, 'active'), coalesce(p_until, now()), p_customer, p_code, p_token)
+  on conflict (user_id) do update set
+    plan = coalesce(p_plan, public.subscriptions.plan),
+    status = coalesce(p_status, public.subscriptions.status),
+    current_period_end = greatest(public.subscriptions.current_period_end, coalesce(p_until, public.subscriptions.current_period_end)),
+    paystack_customer = coalesce(public.subscriptions.paystack_customer, p_customer),
+    paystack_subscription = coalesce(p_code, public.subscriptions.paystack_subscription),
+    paystack_email_token = coalesce(p_token, public.subscriptions.paystack_email_token),
+    updated_at = now();
+end $$;
+
+-- Plus-only shared things are refused for couples without Plus, whatever the app sends.
+create or replace function private.shared_plus_only() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is not null
+     and ((new.id like 'game:%' and new.data->>'type' in ('match', 'bible'))
+          or new.id = 'dice'
+          or new.id ~ '^p:[0-9a-f-]+:pack:')
+     and not private.couple_has_plus(new.couple_id) then
+    raise exception 'This is part of Mulanga Plus.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists shared_plus_only on public.shared;
+create trigger shared_plus_only before insert or update on public.shared
+  for each row execute function private.shared_plus_only();
+
+create or replace function public.plus_status() returns jsonb
+language sql security invoker set search_path = '' as $$ select private.plus_status(); $$;
+create or replace function public.record_payment(p_user uuid, p_customer text, p_email text, p_plan text, p_until timestamptz) returns void
+language sql security invoker set search_path = '' as $$ select private.record_payment(p_user, p_customer, p_email, p_plan, p_until); $$;
+create or replace function public.record_subscription(p_customer text, p_email text, p_code text, p_token text,
+                                                      p_status text, p_plan text, p_until timestamptz) returns void
+language sql security invoker set search_path = '' as $$ select private.record_subscription(p_customer, p_email, p_code, p_token, p_status, p_plan, p_until); $$;
+
+revoke all on function private.has_plus(uuid), private.couple_has_plus(uuid), private.plus_status(),
+  private.record_payment(uuid, text, text, text, timestamptz), private.record_subscription(text, text, text, text, text, text, timestamptz)
+  from public, anon, authenticated;
+grant execute on function private.plus_status() to authenticated;
+grant execute on function private.record_payment(uuid, text, text, text, timestamptz),
+  private.record_subscription(text, text, text, text, text, text, timestamptz) to service_role;
+revoke all on function public.plus_status(), public.record_payment(uuid, text, text, text, timestamptz),
+  public.record_subscription(text, text, text, text, text, text, timestamptz) from public, anon;
+grant execute on function public.plus_status() to authenticated;
+revoke all on function public.record_payment(uuid, text, text, text, timestamptz),
+  public.record_subscription(text, text, text, text, text, text, timestamptz) from authenticated;
+grant execute on function public.record_payment(uuid, text, text, text, timestamptz),
+  public.record_subscription(text, text, text, text, text, text, timestamptz) to service_role;
+
+
 -- ----- Clean up what earlier versions created -----
 drop function if exists public.my_couple();
 drop function if exists public.shared_stamp();

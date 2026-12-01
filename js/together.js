@@ -383,6 +383,7 @@ function gameStatus(row) {
 }
 
 async function newGame(type) {
+  if (['match', 'bible'].includes(type) && !Plus.allows(GAME_NAMES[type])) return;
   const married = isMarried(), id = `game:${uid()}`;
   const data = { type, at: Date.now(), by: Us.me, married };
   if (type === 'know') data.items = sample(knowBank(married).length, 6);
@@ -553,6 +554,7 @@ function diceCard() {
   };
   if (roll) show(roll, roll.married); else face.textContent = 'Roll the dice and do what they say.';
   const rollIt = async () => {
+    if (!Plus.allows('Love Dice')) return;
     const married = isMarried(), r = () => Math.floor(Math.random() * 6);
     for (let i = 0; i < 10; i++) { show({ a: r(), p: r(), t: Math.floor(Math.random() * 4) }, married); await new Promise(ok => setTimeout(ok, 70)); }
     const result = { a: r(), p: r(), t: Math.floor(Math.random() * 4), by: Us.me, at: Date.now(), married };
@@ -582,6 +584,6 @@ App.views.games = async () => {
       card('Your games', null, games.length ? games.slice(0, 15).map(gameItem) : h('p', { className: 'soft' }, 'No games yet. Start one below.')),
       card('New game', `Challenge ${partner}`, Object.keys(GAME_NAMES).map(type => h('div', { className: 'note' },
         h('h3', {}, GAME_NAMES[type]), h('p', { className: 'soft' }, GAME_ABOUT[type]),
-        h('button', { className: 'small', onclick: () => newGame(type) }, 'Start')))),
+        h('button', { className: 'small', onclick: () => newGame(type) }, ['match', 'bible'].includes(type) && !Plus.active ? '✦ Plus' : 'Start')))),
       diceCard())];
 };

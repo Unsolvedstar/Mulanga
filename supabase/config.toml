@@ -1,0 +1,7 @@
+# Only the settings declared here are sent to the live project by `npx supabase config push`;
+# everything else there is left as it is.
+project_id = "mulanga-wellness"
+
+[auth]
+minimum_password_length = 8
+password_requirements = "letters_digits"

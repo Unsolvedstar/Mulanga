@@ -13,49 +13,62 @@ const Nav = (() => {
   let xs = [], cy = 30, width = 0, height = 0;
   let target = 0, current = -1, phase = 0, last = 0, running = false;
 
+  // On phones the cord runs across the bottom; on wide screens it stands upright as a rail on the left.
+  // Positions are measured along the cord ("along") and across it ("cy", the cord's centre line).
+  let upright = false;
   const measure = () => {
     const box = canvas.getBoundingClientRect();
     width = box.width; height = box.height;
-    xs = knots.map(k => { const r = k.querySelector('.bead').getBoundingClientRect(); return r.left + r.width / 2 - box.left; });
+    const wasUpright = upright;
+    upright = height > width;
+    const centre = r => upright ? r.top + r.height / 2 - box.top : r.left + r.width / 2 - box.left;
+    xs = knots.map(k => centre(k.querySelector('.bead').getBoundingClientRect()));
     // The cord runs through the middle of a resting (not raised) bead.
     const resting = knots.find(k => !k.classList.contains('heart') && !k.classList.contains('on'))?.querySelector('.bead').getBoundingClientRect();
-    if (resting) cy = resting.top + resting.height / 2 - box.top;
+    if (resting) cy = upright ? resting.left + resting.width / 2 - box.left : resting.top + resting.height / 2 - box.top;
     const dpr = Math.min(devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const active = knots.findIndex(k => k.classList.contains('on'));
     if (active >= 0) target = xs[active];
-    if (current < 0) current = target;
+    if (current < 0 || wasUpright !== upright) current = target;
   };
+  const length = () => (upright ? height : width);
 
   const gauss = (x, at, spread) => Math.exp(-((x - at) ** 2) / (2 * spread * spread));
-  const amplitude = x => {
+  const amplitude = s => {
     let a = 7.5;
-    a *= 1 - 0.94 * gauss(x, current, 24);                       // the knot at the current page
-    for (const k of xs) a *= 1 - 0.42 * gauss(x, k, 12);          // a soft twist at every knot
-    return a * Math.min(1, x / 34, (width - x) / 34);              // taper into the ends
+    a *= 1 - 0.94 * gauss(s, current, 24);                       // the knot at the current page
+    for (const k of xs) a *= 1 - 0.42 * gauss(s, k, 12);          // a soft twist at every knot
+    return a * Math.min(1, s / 34, (length() - s) / 34);          // taper into the ends
   };
 
   function draw() {
     ctx.clearRect(0, 0, width, height);
-    if (!width) return;
+    if (!width || !height) return;
     const colours = dark.matches ? ['#e7c36a', '#f08bab', '#b996f2'] : ['#c39a3a', '#d6517b', '#6b2a4b'];
-    const wave = (2 * Math.PI) / 64, step = 6, left = 8, right = width - 8;
-    const y = (k, x) => cy + amplitude(x) * Math.sin(x * wave + phase + (k * 2 * Math.PI) / 3);
+    const wave = (2 * Math.PI) / 64, step = 6, from = 8, end = length() - 8;
+    const across = (k, s) => cy + amplitude(s) * Math.sin(s * wave + phase + (k * 2 * Math.PI) / 3);
+    const point = (s, c) => (upright ? [c, s] : [s, c]);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    // The braid is drawn in narrow vertical strips. Within each strip the strands are drawn from
-    // back to front, and the front one clears a thin gap around itself, so they pass over and
+    // The braid is drawn in narrow strips across the cord. Within each strip the strands are drawn
+    // from back to front, and the front one clears a thin gap around itself, so they pass over and
     // under one another like a real braid. Clipping keeps each gap inside its own strip.
-    for (let x = left; x < right; x += step) {
-      const x2 = Math.min(x + step, right);
+    for (let s = from; s < end; s += step) {
+      const s2 = Math.min(s + step, end);
       ctx.save();
-      ctx.beginPath(); ctx.rect(x, 0, x2 - x, height); ctx.clip();
+      ctx.beginPath();
+      if (upright) ctx.rect(0, s, width, s2 - s); else ctx.rect(s, 0, s2 - s, height);
+      ctx.clip();
       const order = [0, 1, 2]
-        .map(k => ({ k, depth: Math.cos((x + step / 2) * wave + phase + (k * 2 * Math.PI) / 3) }))
+        .map(k => ({ k, depth: Math.cos((s + step / 2) * wave + phase + (k * 2 * Math.PI) / 3) }))
         .sort((p, q) => p.depth - q.depth);
       for (const { k } of order) {
         ctx.beginPath();
-        for (let px = x - 3; px <= x2 + 3; px += 1.5) { const py = y(k, px); if (px === x - 3) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+        for (let ps = s - 3; ps <= s2 + 3; ps += 1.5) {
+          const [px, py] = point(ps, across(k, ps));
+          if (ps === s - 3) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
         ctx.globalCompositeOperation = 'destination-out'; ctx.lineWidth = 5; ctx.stroke();
         ctx.globalCompositeOperation = 'source-over'; ctx.lineWidth = 2.2; ctx.strokeStyle = colours[k]; ctx.stroke();
       }

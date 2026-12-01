@@ -98,13 +98,21 @@ App.render = async () => {
     try { localStorage.setItem('mulanga-join', join[1]); } catch { /* storage unavailable */ }
     history.replaceState(null, '', '#us');
   }
-  const route = App.views[location.hash.slice(1)] ? location.hash.slice(1) : 'home';
+  // A returning member's saved session takes a moment to load. Wait for it (at most five seconds,
+  // in case she is offline), so pages never draw as if she were signed out.
+  if (Cloud.restoring) await Promise.race([Cloud.ready, new Promise(ok => setTimeout(ok, 5000))]);
+  // Visitors without an account see the landing page; members go straight into the app.
+  const member = Cloud.member;
+  document.body.classList.toggle('landing', !member);
+  const asked = App.views[location.hash.slice(1)] && location.hash !== '#landing' ? location.hash.slice(1) : 'home';
+  const route = member ? asked : 'landing';
   const turn = ++renderCount;
   const moved = route !== lastRoute;
   lastRoute = route;
   App.keyHandler = null;
-  Nav.setActive(route);
-  Nav.avatar();
+  if (member) { Nav.setActive(route); Nav.avatar(); }
+  // Pages below the main sections get a back button, so nobody is ever stuck.
+  document.getElementById('backBtn').hidden = !member || MAIN_PAGES.includes(route);
   try {
     const content = (await App.views[route]()).flat().filter(c => c !== null && c !== undefined && c !== false && c !== '');
     if (turn !== renderCount) return;
@@ -126,13 +134,25 @@ App.render = async () => {
   }
 };
 
-addEventListener('hashchange', () => { closeModal(); scrollTo(0, 0); App.render(); });
+// Back: return to the page she came from, or, if she arrived here directly, to the page above it.
+const MAIN_PAGES = ['home', 'us', 'lamb', 'play', 'landing'];
+const PARENT = { covenant: 'us', games: 'play', closet: 'home', tryon: 'closet', dream: 'home' };
+let steps = 0, goingBack = false;
+document.getElementById('backBtn').addEventListener('click', () => {
+  if (steps > 0) { goingBack = true; history.back(); }
+  else location.hash = PARENT[lastRoute] || 'home';
+});
+addEventListener('hashchange', () => {
+  if (goingBack) { steps = Math.max(0, steps - 1); goingBack = false; } else steps++;
+  closeModal(); scrollTo(0, 0); App.render();
+});
 addEventListener('keydown', e => {
   if (!App.keyHandler || document.getElementById('modal').open) return;
   if (e.target.closest('button, a, input, select, textarea') && (e.key === 'Enter' || e.target.matches('input, select, textarea'))) return;
   App.keyHandler(e);
 });
 document.getElementById('settingsBtn').addEventListener('click', openSettings);
+document.getElementById('landingSignIn').addEventListener('click', goTo('in'));
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
 App.render();

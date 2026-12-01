@@ -19,12 +19,16 @@
 </head>
 <body>
   <header class="top">
+    <div class="row top-left">
+    <button class="back" id="backBtn" aria-label="Back" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <a class="brand" href="#home" aria-label="Mulanga, home">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 6.5A7 7 0 0 1 17.63 16.25 7 7 0 0 1 12 6.5Z"/><path d="M17.63 16.25A7 7 0 0 1 6.37 16.25 7 7 0 0 1 17.63 16.25Z"/><path d="M6.37 16.25A7 7 0 0 1 12 6.5 7 7 0 0 1 6.37 16.25Z"/><circle cx="12" cy="13" r="3.6"/></svg>
       <span>Mulanga</span>
     </a>
+    </div>
     <div class="row">
       <button class="small ghost" id="installBtn" hidden>Install</button>
+      <button class="small ghost landing-only" id="landingSignIn">Sign in</button>
       <button class="avatar" id="settingsBtn" aria-label="Me: your name and account">Me</button>
     </div>
   </header>
@@ -87,6 +91,7 @@
   <script src="js/mascot.js"></script>
   <script src="js/install.js"></script>
   <script src="js/nav.js"></script>
+  <script src="js/landing.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

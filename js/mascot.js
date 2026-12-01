@@ -186,7 +186,8 @@ function buildLamb(THREE, look) {
 }
 
 // Draws the lamb into `holder`. Stops by itself when the holder leaves the page.
-async function mountLamb(holder, { height = 260, interactive = true } = {}) {
+// `state` shows a given lamb instead of the couple's own (the landing page uses this).
+async function mountLamb(holder, { height = 260, interactive = true, state: given = null } = {}) {
   holder.style.height = `${height}px`;
   let THREE;
   try { THREE = await loadThree(); }
@@ -239,7 +240,7 @@ async function mountLamb(holder, { height = 260, interactive = true } = {}) {
   const spark = new THREE.Mesh(heartGeo, heartMat); spark.position.y = 1.15; scene.add(spark);
 
   const turn = new THREE.Group(); scene.add(turn);
-  let lamb = null, state = lambState();
+  let lamb = null, state = given || lambState();
   const rebuild = () => {
     if (lamb) {
       turn.remove(lamb.root);
@@ -403,7 +404,7 @@ App.views.lamb = async () => {
   if (!Us.couple) return App.views.us();
   const st = lambState();
   const stage = h('div', { className: 'lamb-stage big' });
-  const ctrlReady = mountLamb(stage, { height: 380 });
+  const ctrlReady = mountLamb(stage, { height: innerWidth >= 1024 ? 480 : 380 });
   ctrlReady.then(ctrl => ctrl?.setHappy(bothShowedUp()));
 
   const save = async patch => {
@@ -435,7 +436,6 @@ App.views.lamb = async () => {
   wardrobe.replaceChildren(...wardrobeParts(st));
 
   return [
-    h('p', {}, h('a', { href: '#us' }, '← Us')),
     h('h1', {}, st.look.name || 'Our covenant lamb'),
     h('div', { className: 'studio' },
       h('div', {}, stage,

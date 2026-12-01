@@ -555,7 +555,6 @@ App.views.covenant = async () => {
   const since = Us.get('since')?.date;
   const names = `${Us.nameOf(Us.couple.partner_a)} & ${Us.nameOf(Us.couple.partner_b)}`;
   return [
-    h('p', {}, h('a', { href: '#us' }, '← Us')),
     h('h1', {}, 'Our covenant'),
     s.sealed ? h('section', { className: 'panel covenant' },
       h('span', { className: 'tag' }, 'Sealed'),

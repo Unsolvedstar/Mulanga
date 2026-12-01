@@ -568,14 +568,13 @@ function diceCard() {
 App.views.games = async () => {
   if (!Cloud.user) return App.views.us();
   await Us.ready();
-  const back = h('p', {}, h('a', { href: '#us' }, '← Us'));
-  if (!Us.paired) return [back, h('h1', {}, 'Play together'),
+  if (!Us.paired) return [h('h1', {}, 'Play together'),
     h('p', { className: 'empty' }, 'Invite your partner on the Us page first. Then you can play against each other from your own phones.')];
   const partner = Us.nameOf(Us.partner);
   const games = Us.list('game:').sort((a, b) => b.data.at - a.data.at);
   const wins = { me: 0, them: 0 };
   games.forEach(r => { const w = gameResult(r).winner; if (w === Us.me) wins.me++; else if (w) wins.them++; });
-  return [back, h('h1', {}, 'Play together'),
+  return [h('h1', {}, 'Play together'),
     h('p', { className: 'soft' }, `Play against ${partner} from your own phones, wherever you are. Losers do a love dare.`),
     h('div', { className: 'cards' },
       h('section', { className: 'panel hero' }, h('span', { className: 'tag' }, 'Score'),

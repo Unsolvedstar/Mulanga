@@ -105,18 +105,29 @@ const Cloud = {
       this.client = createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey);
     } catch (e) {
       console.warn('Sign-in is unavailable while offline', e);
+      this.markReady();
       return;
     }
     this.client.auth.onAuthStateChange((event, session) => {
+      const wasMember = this.member;
       this.user = session?.user || null;
+      this.restoring = false;
+      this.markReady();
       // Supabase calls must run outside this callback.
       setTimeout(() => {
         if (event === 'PASSWORD_RECOVERY') newPassword();
         if (this.user) this.sync();
         Us.onUser(this.user);
+        // Moving between the landing page and the app.
+        if (wasMember !== this.member) App.render();
       });
     });
   },
+
+  // Someone with an account: signed in, or (while the app starts) holding a saved session.
+  // Without an online setup the app runs on this device only, so everyone is a member.
+  restoring: false,
+  get member() { return !this.enabled || Boolean(this.user) || this.restoring; },
 
   schedule() {
     clearTimeout(this.timer);
@@ -244,3 +255,14 @@ function accountPanel() {
 DB.onChange = () => Cloud.schedule();
 addEventListener('online', async () => { await Cloud.init(); Cloud.sync(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) Cloud.sync(); });
+
+// Settles once we know whether someone is signed in (or that we cannot tell, when offline).
+Cloud.ready = new Promise(resolve => { Cloud.markReady = resolve; });
+if (!Cloud.enabled) Cloud.markReady();
+
+// A returning member's session is saved on the device, so the app opens straight into the app
+// instead of flashing the landing page while the session is checked.
+Cloud.restoring = Cloud.enabled && (() => {
+  try { return Boolean(localStorage.getItem(`sb-${new URL(CONFIG.supabaseUrl).hostname.split('.')[0]}-auth-token`)); }
+  catch { return false; }
+})();

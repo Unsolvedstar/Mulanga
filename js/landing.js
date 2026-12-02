@@ -88,6 +88,7 @@ App.views.landing = async () => {
     h('section', { className: 'hero-land' },
       h('div', { className: 'hero-copy' },
         invited && h('p', { className: 'invite-note' }, 'You have been invited to a covenant. Create your account to join.'),
+        h('img', { className: 'hero-logo', src: 'logo.webp', alt: 'Mulanga', width: 720, height: 709 }),
         h('span', { className: 'tag' }, 'A Christian covenant app for two'),
         h('h1', { className: 'display' }, 'Love, kept as a covenant.'),
         h('p', { className: 'lede' }, 'Mulanga is a place for the two of you to make promises before God and keep them day by day, whether you share a home or live in different cities.'),
